@@ -65,7 +65,14 @@ app.post("/batches/:batchId/complete", async (req, res) => {
 
   await sql.begin(async (tx) => {
     await tx`UPDATE batches SET state = 'COMPLETE' WHERE batch_id = ${req.params.batchId}`;
-    await tx`UPDATE sheets SET state = 'READABLE', object_key = ${`sheets/${hash}/${randomUUID()}.jpg`} WHERE batch_id = ${req.params.batchId}`;
+    const sheets = await tx`SELECT sheet_id FROM sheets WHERE batch_id = ${req.params.batchId}`;
+    for (const sheet of sheets) {
+      await tx`
+        UPDATE sheets
+        SET state = 'READABLE', object_key = ${`sheets/${hash}/${sheet.sheet_id}.jpg`}
+        WHERE batch_id = ${req.params.batchId} AND sheet_id = ${sheet.sheet_id}
+      `;
+    }
   });
   res.json({ batchId: req.params.batchId, state: "COMPLETE", duplicateNoOp: false });
 });

@@ -10,7 +10,7 @@ P0 provides the Compose topology, independent PostgreSQL databases, Redis AOF, M
 |---|---|---|
 | P0 infrastructure | Implemented | `docker compose up --build`, health smoke |
 | 1 - payment callback reconciliation | Implemented | `pnpm scenario:p1` |
-| 2 - centre allocation | Not implemented | P2 required |
+| 2 - centre allocation | Implemented | `pnpm scenario:p2` |
 | 4 - admit-card generation | Implemented | `pnpm scenario:p3-p5` |
 | 7 - answer-sheet ingestion | Implemented | `pnpm scenario:p3-p5` |
 | 10 - answer-key revision | Implemented | `pnpm scenario:p3-p5` |
@@ -36,7 +36,7 @@ P0 provides the Compose topology, independent PostgreSQL databases, Redis AOF, M
 | Fee waiver vs uniqueness | Separate waiver flag; uniqueness plus approved waiver | Exam-fee success remains unique; waived fee creates no success row |
 | Callback vs status disagreement | Status wins; callback wins; reconcile timestamp | Any observed success is terminal. A failed observation cannot revoke success; failed is final only when no success has ever been observed. |
 | Dropped question blanks | Zero; not scored | Dropped questions award zero for blank and full mark for correct if the question-specific key specifies it |
-| Accessibility seat scarcity | District preference wins; accessibility wins | Accessibility needs are placed first into ground-floor/scribe seats |
+| Accessibility seat scarcity | District preference wins; accessibility wins | Accessibility candidates are ordered first and prefer ground-floor/scribe seats, then receive a standard seat only when ground-floor capacity is exhausted |
 | Centre cancellation | Re-run from scratch; retain assignments | Prefer minimal-disturbance stable matching, preserving assignments where feasible |
 | SMS loss | Duplicate prevention only; deduplicate notification IDs | Dedupe by `(recipient, template, exam-event)` and tolerate provider loss |
 | Normalisation rounding | Raw before rank; rounded before rank | Round normalised marks before rank; retain raw precision in explanation |
