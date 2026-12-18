@@ -1,1 +1,1 @@
-{"name":"@parikshahub/admitcard-worker","type":"module","scripts":{"build":"tsc -p tsconfig.json","dev":"tsx src/index.ts"},"dependencies":{"@parikshahub/shared":"workspace:*"},"devDependencies":{"tsx":"^4.19.2","typescript":"^5.7.2"}}
+{"name":"@parikshahub/admitcard-worker","type":"module","scripts":{"build":"tsc -p tsconfig.json","dev":"tsx src/index.ts","test":"vitest run"},"dependencies":{"@parikshahub/shared":"workspace:*","bullmq":"^5.34.5","postgres":"^3.4.5"},"devDependencies":{"tsx":"^4.19.2","typescript":"^5.7.2","vitest":"^2.1.8"}}

@@ -11,9 +11,9 @@ P0 provides the Compose topology, independent PostgreSQL databases, Redis AOF, M
 | P0 infrastructure | Implemented | `docker compose up --build`, health smoke |
 | 1 - payment callback reconciliation | Implemented | `pnpm scenario:p1` |
 | 2 - centre allocation | Not implemented | P2 required |
-| 4 - admit-card generation | Not implemented | P5 required |
-| 7 - answer-sheet ingestion | Not implemented | P3 required |
-| 10 - answer-key revision | Not implemented | P4 required |
+| 4 - admit-card generation | Implemented | `pnpm scenario:p3-p5` |
+| 7 - answer-sheet ingestion | Implemented | `pnpm scenario:p3-p5` |
+| 10 - answer-key revision | Implemented | `pnpm scenario:p3-p5` |
 
 ## Architecture decisions
 

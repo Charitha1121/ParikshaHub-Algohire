@@ -17,3 +17,15 @@ paths:
   /payments/{gatewayTransactionId}/reconcile:
     post:
       summary: Reconcile callback and gateway status observations
+  /batches/begin:
+    post:
+      summary: Begin or resume a sheet batch
+  /batches/{batchId}/chunks:
+    post:
+      summary: Upload an idempotent batch chunk
+  /batches/{batchId}/publish:
+    post:
+      summary: Publish only when the review queue is empty
+  /answer-keys:
+    post:
+      summary: Create a versioned answer key

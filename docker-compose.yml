@@ -104,6 +104,8 @@ services:
       PORT: 3002
       DATABASE_URL: postgresql://parikshahub:parikshahub@postgres-allocation:5432/allocation
       REDIS_URL: redis://redis:6379
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
     depends_on:
       postgres-allocation:
         condition: service_healthy
@@ -163,6 +165,8 @@ services:
       dockerfile: workers/admitcard-worker/Dockerfile
     environment:
       REDIS_URL: redis://redis:6379
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
       DATABASE_URL: postgresql://parikshahub:parikshahub@postgres-allocation:5432/allocation
     depends_on:
       postgres-allocation:

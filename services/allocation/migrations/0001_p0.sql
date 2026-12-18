@@ -58,3 +58,11 @@ CREATE TABLE IF NOT EXISTS processed_events (
   processed_at TIMESTAMPTZ NOT NULL,
   PRIMARY KEY (event_id, consumer)
 );
+
+CREATE TABLE IF NOT EXISTS admit_cards (
+  applicant_id TEXT PRIMARY KEY,
+  object_key TEXT NOT NULL UNIQUE,
+  state TEXT NOT NULL,
+  trace_id TEXT NOT NULL,
+  generated_at TIMESTAMPTZ
+);
