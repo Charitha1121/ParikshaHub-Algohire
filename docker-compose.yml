@@ -1,0 +1,185 @@
+services:
+  postgres-registration:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: registration
+      POSTGRES_USER: parikshahub
+      POSTGRES_PASSWORD: parikshahub
+    volumes:
+      - registration_pg:/var/lib/postgresql/data
+      - ./services/registration-payments/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U parikshahub -d registration"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "5433:5432"
+
+  postgres-allocation:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: allocation
+      POSTGRES_USER: parikshahub
+      POSTGRES_PASSWORD: parikshahub
+    volumes:
+      - allocation_pg:/var/lib/postgresql/data
+      - ./services/allocation/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U parikshahub -d allocation"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "5434:5432"
+
+  postgres-scoring:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: scanning_scoring
+      POSTGRES_USER: parikshahub
+      POSTGRES_PASSWORD: parikshahub
+    volumes:
+      - scoring_pg:/var/lib/postgresql/data
+      - ./services/scanning-scoring/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U parikshahub -d scanning_scoring"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "5435:5432"
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "6379:6379"
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+
+  registration-payments:
+    build: ./services/registration-payments
+    environment:
+      PORT: 3001
+      DATABASE_URL: postgresql://parikshahub:parikshahub@postgres-registration:5432/registration
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres-registration:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "3001:3001"
+
+  allocation:
+    build: ./services/allocation
+    environment:
+      PORT: 3002
+      DATABASE_URL: postgresql://parikshahub:parikshahub@postgres-allocation:5432/allocation
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres-allocation:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "3002:3002"
+
+  scanning-scoring:
+    build: ./services/scanning-scoring
+    environment:
+      PORT: 3003
+      DATABASE_URL: postgresql://parikshahub:parikshahub@postgres-scoring:5432/scanning_scoring
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://minio:9000
+    depends_on:
+      postgres-scoring:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    ports:
+      - "3003:3003"
+
+  ingest-worker:
+    build: ./workers/ingest-worker
+    environment:
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql://parikshahub:parikshahub@postgres-scoring:5432/scanning_scoring
+    depends_on:
+      postgres-scoring:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  scoring-worker:
+    build: ./workers/scoring-worker
+    environment:
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql://parikshahub:parikshahub@postgres-scoring:5432/scanning_scoring
+    depends_on:
+      postgres-scoring:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  admitcard-worker:
+    build: ./workers/admitcard-worker
+    environment:
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql://parikshahub:parikshahub@postgres-allocation:5432/allocation
+    depends_on:
+      postgres-allocation:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    build: ./web
+    depends_on:
+      registration-payments:
+        condition: service_started
+      allocation:
+        condition: service_started
+      scanning-scoring:
+        condition: service_started
+    ports:
+      - "5173:5173"
+
+  payment-gateway:
+    build: ./simulators/payment-gateway
+    environment:
+      PORT: 3010
+    ports:
+      - "3010:3010"
+
+volumes:
+  registration_pg:
+  allocation_pg:
+  scoring_pg:
+  redis_data:
+  minio_data:

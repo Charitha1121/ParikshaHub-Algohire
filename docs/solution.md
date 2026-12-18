@@ -1,0 +1,54 @@
+# ParikshaHub Solution
+
+## P0 status
+
+P0 provides the Compose topology, independent PostgreSQL databases, Redis AOF, MinIO, shared package, health endpoints, worker containers, migration files, and a minimal React UI. Tier 1 scenarios are not implemented yet.
+
+## Scenario status
+
+| Scenario | Status | Evidence |
+|---|---|---|
+| P0 infrastructure | Implemented | `docker compose up --build`, health smoke |
+| 1 - payment callback reconciliation | Not implemented | P1 required |
+| 2 - centre allocation | Not implemented | P2 required |
+| 4 - admit-card generation | Not implemented | P5 required |
+| 7 - answer-sheet ingestion | Not implemented | P3 required |
+| 10 - answer-key revision | Not implemented | P4 required |
+
+## Architecture decisions
+
+- Monorepo: pnpm workspaces isolate deployable packages while enabling shared contracts.
+- Database ownership: registration, allocation, and scoring use separate PostgreSQL containers and no cross-database reads.
+- Messaging: Redis Streams carry domain events; Redis AOF improves scaled-down durability. BullMQ is intended for heavy jobs.
+- Consistency: state and outbox writes are to share a database transaction. The relay marks sent after publication. Consumers use processed events and database uniqueness; delivery remains at-least-once.
+- Money: exam-fee success is constrained per applicant. Gateway callback and status reconcile share a gateway-transaction-keyed state machine.
+- Allocation: accessibility and deterministic ranking rules are documented for implementation in P2.
+- Scanning: unreadable sheets go to review; publication waits for an empty review queue.
+- Scoring: answer keys and normalisation are versioned.
+- Time: domain code uses an injected Clock. FixedClock supports test control.
+- Tracing: edge trace IDs are returned in `x-trace-id` and included in envelopes and structured logs.
+
+## Open decisions
+
+| Topic | Options | Decision |
+|---|---|---|
+| Speed vs publication correctness | Fast provisional publication; publish only after review | Correctness wins: publication blocks on review queue |
+| Fee waiver vs uniqueness | Separate waiver flag; uniqueness plus approved waiver | Exam-fee success remains unique; waived fee creates no success row |
+| Callback vs status disagreement | Status wins; callback wins; reconcile timestamp | Gateway transaction state machine uses monotonic terminal status and latest observation record |
+| Dropped question blanks | Zero; not scored | Dropped questions award zero for blank and full mark for correct if the question-specific key specifies it |
+| Accessibility seat scarcity | District preference wins; accessibility wins | Accessibility needs are placed first into ground-floor/scribe seats |
+| Centre cancellation | Re-run from scratch; retain assignments | Prefer minimal-disturbance stable matching, preserving assignments where feasible |
+| SMS loss | Duplicate prevention only; deduplicate notification IDs | Dedupe by `(recipient, template, exam-event)` and tolerate provider loss |
+| Normalisation rounding | Raw before rank; rounded before rank | Round normalised marks before rank; retain raw precision in explanation |
+| Tie-break | Marks only; mark then applicant ID | Rank normalised rounded mark, then applicant ID, then stable result ID |
+
+## Environment assumptions
+
+- `X-Trace-ID` and `x-trace-id` are accepted.
+- P0 uses 2,000 applicants, 20 centres, and 3 shifts for seed size.
+- Docker services bind local ports only.
+- The PDF brief was absent, so open scenario details must be validated against the invitation-provided scope.
+
+## AI use
+
+AI generated P0 scaffolding and documentation. Output is checked by TypeScript builds, Vitest tests, migration review, and Docker smoke checks when Docker is available.
