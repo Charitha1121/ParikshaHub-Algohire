@@ -81,7 +81,9 @@ services:
       - "9001:9001"
 
   registration-payments:
-    build: ./services/registration-payments
+    build:
+      context: .
+      dockerfile: services/registration-payments/Dockerfile
     environment:
       PORT: 3001
       DATABASE_URL: postgresql://parikshahub:parikshahub@postgres-registration:5432/registration
@@ -95,7 +97,9 @@ services:
       - "3001:3001"
 
   allocation:
-    build: ./services/allocation
+    build:
+      context: .
+      dockerfile: services/allocation/Dockerfile
     environment:
       PORT: 3002
       DATABASE_URL: postgresql://parikshahub:parikshahub@postgres-allocation:5432/allocation
@@ -109,7 +113,9 @@ services:
       - "3002:3002"
 
   scanning-scoring:
-    build: ./services/scanning-scoring
+    build:
+      context: .
+      dockerfile: services/scanning-scoring/Dockerfile
     environment:
       PORT: 3003
       DATABASE_URL: postgresql://parikshahub:parikshahub@postgres-scoring:5432/scanning_scoring
@@ -126,7 +132,9 @@ services:
       - "3003:3003"
 
   ingest-worker:
-    build: ./workers/ingest-worker
+    build:
+      context: .
+      dockerfile: workers/ingest-worker/Dockerfile
     environment:
       REDIS_URL: redis://redis:6379
       DATABASE_URL: postgresql://parikshahub:parikshahub@postgres-scoring:5432/scanning_scoring
@@ -137,7 +145,9 @@ services:
         condition: service_healthy
 
   scoring-worker:
-    build: ./workers/scoring-worker
+    build:
+      context: .
+      dockerfile: workers/scoring-worker/Dockerfile
     environment:
       REDIS_URL: redis://redis:6379
       DATABASE_URL: postgresql://parikshahub:parikshahub@postgres-scoring:5432/scanning_scoring
@@ -148,7 +158,9 @@ services:
         condition: service_healthy
 
   admitcard-worker:
-    build: ./workers/admitcard-worker
+    build:
+      context: .
+      dockerfile: workers/admitcard-worker/Dockerfile
     environment:
       REDIS_URL: redis://redis:6379
       DATABASE_URL: postgresql://parikshahub:parikshahub@postgres-allocation:5432/allocation
@@ -159,7 +171,9 @@ services:
         condition: service_healthy
 
   web:
-    build: ./web
+    build:
+      context: .
+      dockerfile: web/Dockerfile
     depends_on:
       registration-payments:
         condition: service_started
@@ -171,7 +185,9 @@ services:
       - "5173:5173"
 
   payment-gateway:
-    build: ./simulators/payment-gateway
+    build:
+      context: .
+      dockerfile: simulators/payment-gateway/Dockerfile
     environment:
       PORT: 3010
     ports:

@@ -6,7 +6,8 @@
     "test": "pnpm -r run test",
     "dev": "pnpm -r --parallel run dev",
     "seed": "node scenarios/seed.mjs",
-    "smoke": "node tests/smoke.mjs"
+    "smoke": "node tests/smoke.mjs",
+    "scenario:p1": "node scenarios/run-p1.mjs"
   },
   "engines": {
     "node": ">=20"

@@ -9,7 +9,7 @@ P0 provides the Compose topology, independent PostgreSQL databases, Redis AOF, M
 | Scenario | Status | Evidence |
 |---|---|---|
 | P0 infrastructure | Implemented | `docker compose up --build`, health smoke |
-| 1 - payment callback reconciliation | Not implemented | P1 required |
+| 1 - payment callback reconciliation | Implemented | `pnpm scenario:p1` |
 | 2 - centre allocation | Not implemented | P2 required |
 | 4 - admit-card generation | Not implemented | P5 required |
 | 7 - answer-sheet ingestion | Not implemented | P3 required |
@@ -34,7 +34,7 @@ P0 provides the Compose topology, independent PostgreSQL databases, Redis AOF, M
 |---|---|---|
 | Speed vs publication correctness | Fast provisional publication; publish only after review | Correctness wins: publication blocks on review queue |
 | Fee waiver vs uniqueness | Separate waiver flag; uniqueness plus approved waiver | Exam-fee success remains unique; waived fee creates no success row |
-| Callback vs status disagreement | Status wins; callback wins; reconcile timestamp | Gateway transaction state machine uses monotonic terminal status and latest observation record |
+| Callback vs status disagreement | Status wins; callback wins; reconcile timestamp | Any observed success is terminal. A failed observation cannot revoke success; failed is final only when no success has ever been observed. |
 | Dropped question blanks | Zero; not scored | Dropped questions award zero for blank and full mark for correct if the question-specific key specifies it |
 | Accessibility seat scarcity | District preference wins; accessibility wins | Accessibility needs are placed first into ground-floor/scribe seats |
 | Centre cancellation | Re-run from scratch; retain assignments | Prefer minimal-disturbance stable matching, preserving assignments where feasible |

@@ -20,4 +20,14 @@ pnpm seed
 pnpm smoke
 ```
 
+## P1 scenario
+
+After the Compose stack is running:
+
+```bash
+pnpm scenario:p1
+```
+
+The P1 runner proves duplicate callbacks, callback/status disagreement, and late success reconciliation. The unit invariant suite is run by `pnpm test`.
+
 Docker-backed smoke verification requires Docker Desktop or an equivalent Docker Engine. This P0 environment currently has no Docker executable, so the local smoke check could not be run here.

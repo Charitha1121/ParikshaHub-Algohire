@@ -8,3 +8,12 @@ paths:
       responses:
         "200":
           description: Service is healthy
+  /payments/initiate:
+    post:
+      summary: Initiate an applicant exam fee payment
+  /payments/{gatewayTransactionId}/callback:
+    post:
+      summary: Apply an idempotent gateway callback
+  /payments/{gatewayTransactionId}/reconcile:
+    post:
+      summary: Reconcile callback and gateway status observations
