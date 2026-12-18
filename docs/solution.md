@@ -2,7 +2,7 @@
 
 ## P0 status
 
-P0 provides the Compose topology, independent PostgreSQL databases, Redis AOF, MinIO, shared package, health endpoints, worker containers, migration files, and a minimal React UI. Tier 1 scenarios are not implemented yet.
+P0 provides the Compose topology, independent PostgreSQL databases, Redis AOF, MinIO, shared package, health endpoints, worker containers, migration files, and a minimal React UI. The mandatory P1/P2/P3/P4/P5 implementations and P6/P7 runner/documentation are present.
 
 ## Scenario status
 
@@ -14,6 +14,20 @@ P0 provides the Compose topology, independent PostgreSQL databases, Redis AOF, M
 | 4 - admit-card generation | Implemented | `pnpm scenario:p3-p5` |
 | 7 - answer-sheet ingestion | Implemented | `pnpm scenario:p3-p5` |
 | 10 - answer-key revision | Implemented | `pnpm scenario:p3-p5` |
+| 11 - objection workflow | Not implemented | Tier 2 stretch; no passing scenario test |
+| 5 - fee/refund handling | Partial | Fee callback reconciliation implemented; objection refund workflow not implemented |
+| 9 - normalisation/revision | Implemented | Versioned normalisation and marks explanation in P4 |
+| 16 - notification workflow | Not implemented | Optional notification worker was not implemented |
+| 3 - application workflow | Partial | Applicant and payment records exist; no complete application status workflow |
+| 12 - read model | Partial | Separate service APIs and minimal UI; no cross-service read model |
+| 13 - result publication | Partial | Scoring result storage exists; no publication API tested |
+
+## Known limitations
+
+- Docker and Docker Compose were unavailable on the implementation host, so container startup and live scenario runners are not claimed as passing.
+- `/docs/brief.pdf` was absent, so scenario details beyond the invitation scope could not be verified line-by-line.
+- Sheet upload stores chunk payloads in PostgreSQL; production object storage integration should move payloads to MinIO/S3.
+- Admit cards generate deterministic object records, but do not render a real PDF.
 
 ## Architecture decisions
 

@@ -29,8 +29,8 @@ Local benchmark on 2026-12-18:
 - Centres: 20
 - Shifts: 3
 - Allocated: 2,000
-- Pure allocation time: 36.32 ms
-- Pure throughput: 55,063 applicants/second
+- Final rerun allocation time: 113.10 ms
+- Final rerun pure throughput: 17,683 applicants/second
 - Output hash: `7ddd0a51edca82022b7186e75971f00a6c15652ed9131a052c069c208e34af29`
 
 This is an in-process algorithm benchmark, not an end-to-end HTTP/PostgreSQL load test. Docker-based live latency, Redis, and database measurements remain to be recorded on a Docker-enabled host. The algorithm is sorted and mutates an in-memory copy, so database and network partitioning would dominate at full scale. Scale by partitioning allocation runs by exam/district, batching writes, and running workers horizontally.
