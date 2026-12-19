@@ -10,6 +10,7 @@
     "scenario:p1": "node scenarios/run-p1.mjs",
     "scenario:p2": "node scenarios/run-p2.mjs",
     "scenario:p3-p5": "node scenarios/run-p3-p5.mjs",
+    "scenario:completion": "node scenarios/run-completion.mjs",
     "scenario:all": "node scenarios/run-all.mjs",
     "load:test": "tsx scenarios/load-test.ts"
   },
@@ -17,7 +18,8 @@
     "node": ">=20"
   },
   "devDependencies": {
-    "tsx": "^4.19.2"
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
   },
   "packageManager": "pnpm@9.15.0"
 }

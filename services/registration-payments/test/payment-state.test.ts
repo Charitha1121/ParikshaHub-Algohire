@@ -19,6 +19,13 @@ describe("gateway payment reconciliation", () => {
     expect(reconcilePayment("SUCCEEDED", failed)).toBe("SUCCEEDED");
   });
 
+  it("a repeated success observation remains stable", () => {
+    const first = { source: "CALLBACK" as const, state: "SUCCEEDED" as const, observedAt: "2026-12-19T10:00:00Z" };
+    const duplicate = { source: "CALLBACK" as const, state: "SUCCEEDED" as const, observedAt: "2026-12-19T10:00:01Z" };
+    expect(reconcilePayment("SUCCEEDED", first, [first])).toBe("SUCCEEDED");
+    expect(reconcilePayment("SUCCEEDED", duplicate, [first, duplicate])).toBe("SUCCEEDED");
+  });
+
   it("failed is stable when no success has been observed", () => {
     const failed = { source: "STATUS" as const, state: "FAILED" as const, observedAt: "2026-12-19T10:00:00Z" };
     expect(reconcilePayment("PENDING", failed, [])).toBe("FAILED");

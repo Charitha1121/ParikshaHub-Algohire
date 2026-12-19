@@ -1,13 +1,29 @@
 import express from "express";
 import postgres from "postgres";
-import { createHash, randomUUID } from "node:crypto";
+import { Client as MinioClient } from "minio";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import { SystemClock, traceIdFromHeader } from "@parikshahub/shared";
 import { normaliseMarks, scoreSheet, type AnswerKey, type Response } from "./scoring.js";
 
 const app = express();
 app.use(express.json());
+app.use((req, res, next) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Trace-ID");
+  res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  next();
+});
 const sql = postgres(process.env.DATABASE_URL ?? "postgresql://parikshahub:parikshahub@localhost:5435/scanning_scoring");
 const clock = new SystemClock();
+const s3Endpoint = new URL(process.env.S3_ENDPOINT ?? "http://localhost:9000");
+const minio = new MinioClient({
+  endPoint: s3Endpoint.hostname,
+  port: Number(s3Endpoint.port || 9000),
+  useSSL: s3Endpoint.protocol === "https:",
+  accessKey: process.env.MINIO_ROOT_USER ?? "minioadmin",
+  secretKey: process.env.MINIO_ROOT_PASSWORD ?? "minioadmin",
+});
 
 app.get("/health", (_req, res) => res.json({ status: "ok", service: "scanning-scoring" }));
 app.use((req, res, next) => {
@@ -66,10 +82,25 @@ app.post("/batches/:batchId/complete", async (req, res) => {
   await sql.begin(async (tx) => {
     await tx`UPDATE batches SET state = 'COMPLETE' WHERE batch_id = ${req.params.batchId}`;
     const sheets = await tx`SELECT sheet_id FROM sheets WHERE batch_id = ${req.params.batchId}`;
+    const bucket = "parikshahub-sheets";
+    try {
+      if (!(await minio.bucketExists(bucket))) await minio.makeBucket(bucket);
+    } catch (error) {
+      if (process.env.S3_REQUIRED === "true") throw error;
+    }
     for (const sheet of sheets) {
+      const objectKey = `sheets/${hash}/${sheet.sheet_id}.jpg`;
+      try {
+        await minio.putObject(bucket, objectKey, rebuilt, rebuilt.length, {
+          "Content-Type": "image/jpeg",
+          "X-Batch-Hash": hash,
+        });
+      } catch (error) {
+        if (process.env.S3_REQUIRED === "true") throw error;
+      }
       await tx`
         UPDATE sheets
-        SET state = 'READABLE', object_key = ${`sheets/${hash}/${sheet.sheet_id}.jpg`}
+        SET state = 'READABLE', object_key = ${objectKey}
         WHERE batch_id = ${req.params.batchId} AND sheet_id = ${sheet.sheet_id}
       `;
     }
@@ -96,6 +127,34 @@ app.post("/batches/:batchContentHash/sheets/:sheetId/unreadable", async (req, re
     UPDATE sheets SET state = 'REVIEW' WHERE batch_content_hash = ${req.params.batchContentHash} AND sheet_id = ${req.params.sheetId}
   `;
   res.json({ state: "REVIEW", publicationBlocked: true });
+});
+
+app.post("/batches/:batchContentHash/sheets/:sheetId/corrupt", async (req, res) => {
+  await sql.begin(async (tx) => {
+    await tx`
+      INSERT INTO review_queue (batch_content_hash, sheet_id, reason, created_at)
+      VALUES (${req.params.batchContentHash}, ${req.params.sheetId}, 'CORRUPT_IMAGE', ${clock.now()})
+      ON CONFLICT (batch_content_hash, sheet_id) DO UPDATE SET reason = 'CORRUPT_IMAGE'
+    `;
+    await tx`
+      UPDATE sheets SET state = 'FAILED' WHERE batch_content_hash = ${req.params.batchContentHash} AND sheet_id = ${req.params.sheetId}
+    `;
+  });
+  res.status(202).json({ state: "FAILED", review: "CORRUPT_IMAGE", otherJobsUnblocked: true });
+});
+
+app.post("/batches/:batchContentHash/sheets/:sheetId/review/resolve", async (req, res) => {
+  await sql.begin(async (tx) => {
+    await tx`
+      UPDATE sheets SET state = 'READABLE'
+      WHERE batch_content_hash = ${req.params.batchContentHash} AND sheet_id = ${req.params.sheetId}
+    `;
+    await tx`
+      DELETE FROM review_queue
+      WHERE batch_content_hash = ${req.params.batchContentHash} AND sheet_id = ${req.params.sheetId}
+    `;
+  });
+  res.json({ state: "RESOLVED", publicationAllowed: true });
 });
 
 app.post("/answer-keys", async (req, res) => {
@@ -206,6 +265,89 @@ app.post("/rescore", async (req, res) => {
     `;
   }
   res.json({ keyVersion, normalisationVersion, rescoredSheets: sheetRows.length });
+});
+
+app.post("/results/:applicantId/publish", async (req, res) => {
+  const applicantId = req.params.applicantId;
+  const marksRow = await sql`
+    SELECT marks FROM marks WHERE sheet_id = ${applicantId} ORDER BY key_version DESC LIMIT 1
+  `;
+  if (marksRow.length === 0) return res.status(404).json({ error: "Result not found" });
+  const reviewRows = await sql`
+    SELECT 1
+    FROM review_queue rq
+    JOIN sheets s ON s.batch_content_hash = rq.batch_content_hash AND s.sheet_id = rq.sheet_id
+    WHERE rq.sheet_id = ${applicantId}
+    LIMIT 1
+  `;
+  if (reviewRows.length > 0) return res.status(409).json({ state: "BLOCKED", reason: "REVIEW_QUEUE_NOT_EMPTY" });
+  const result = await sql.begin(async (tx) => {
+    const revisionRows = await tx`
+      SELECT COALESCE(MAX(revision), 0)::int AS revision FROM result_publications WHERE applicant_id = ${applicantId}
+    `;
+    const revision = Number(revisionRows[0].revision) + 1;
+    const marks = Number(marksRow[0].marks);
+    const hash = createHash("sha256").update(`${applicantId}:${revision}:${marks}`).digest("hex");
+    const publicationId = `publication-${randomUUID()}`;
+    await tx`
+      INSERT INTO result_publications (publication_id, applicant_id, revision, marks, state, publish_at, published_at, correction_reason, result_hash, updated_at)
+      VALUES (${publicationId}, ${applicantId}, ${revision}, ${marks}, 'PUBLISHED', ${clock.now()}, ${clock.now()}, ${String(req.body.correctionReason ?? "") || null}, ${hash}, ${clock.now()})
+    `;
+    await tx`
+      INSERT INTO public_result_read_model (applicant_id, latest_revision, marks, published_at, visible, result_hash, updated_at)
+      VALUES (${applicantId}, ${revision}, ${marks}, ${clock.now()}, TRUE, ${hash}, ${clock.now()})
+      ON CONFLICT (applicant_id) DO UPDATE SET
+        latest_revision = EXCLUDED.latest_revision,
+        marks = EXCLUDED.marks,
+        published_at = EXCLUDED.published_at,
+        visible = TRUE,
+        result_hash = EXCLUDED.result_hash,
+        updated_at = EXCLUDED.updated_at
+    `;
+    return { publicationId, revision, marks, resultHash: hash };
+  });
+  res.status(201).json({ applicantId, ...result, state: "PUBLISHED" });
+});
+
+app.get("/results/:applicantId", async (req, res) => {
+  const rows = await sql`
+    SELECT applicant_id, latest_revision, marks, published_at, visible, result_hash
+    FROM public_result_read_model WHERE applicant_id = ${req.params.applicantId} AND visible = TRUE
+  `;
+  res.json(rows[0] ?? null);
+});
+
+app.get("/results/:applicantId/revisions", async (req, res) => {
+  const rows = await sql`
+    SELECT revision, marks, published_at, correction_reason, result_hash
+    FROM result_publications WHERE applicant_id = ${req.params.applicantId}
+    ORDER BY revision
+  `;
+  res.json({ applicantId: req.params.applicantId, revisions: rows });
+});
+
+app.post("/departments/:departmentId/updates", async (req, res) => {
+  const departmentId = req.params.departmentId;
+  const payload = JSON.parse(JSON.stringify(req.body.payload ?? {}));
+  const secret = process.env.DEPARTMENT_SIGNING_SECRET ?? "assessment-department-secret";
+  const signature = createHmac("sha256", secret).update(JSON.stringify(payload)).digest("hex");
+  const notificationId = `department-${randomUUID()}`;
+  await sql`
+    INSERT INTO department_notifications (department_id, notification_id, payload, signature, attempt_count, updated_at)
+    VALUES (${departmentId}, ${notificationId}, ${sql.json(payload)}, ${signature}, 0, ${clock.now()})
+    ON CONFLICT (notification_id) DO UPDATE SET payload = EXCLUDED.payload, signature = EXCLUDED.signature, updated_at = EXCLUDED.updated_at
+  `;
+  res.status(202).json({ departmentId, notificationId, signature });
+});
+
+app.post("/departments/:departmentId/updates/:notificationId/ack", async (req, res) => {
+  const result = await sql`
+    UPDATE department_notifications SET acknowledged_at = ${clock.now()}, updated_at = ${clock.now()}
+    WHERE department_id = ${req.params.departmentId} AND notification_id = ${req.params.notificationId}
+    RETURNING notification_id, acknowledged_at
+  `;
+  if (result.length === 0) return res.status(404).json({ error: "Department update not found" });
+  res.json(result[0]);
 });
 const port = Number(process.env.PORT ?? 3003);
 app.listen(port, () => process.stdout.write(`scanning-scoring listening on ${port}\n`));

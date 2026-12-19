@@ -64,8 +64,8 @@ services:
       - "6379:6379"
 
   minio:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
+    image: bitnamilegacy/minio:latest
+    command: ["server", "/bitnami/minio/data", "--console-address", ":9001"]
     environment:
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: minioadmin
@@ -123,6 +123,9 @@ services:
       DATABASE_URL: postgresql://parikshahub:parikshahub@postgres-scoring:5432/scanning_scoring
       REDIS_URL: redis://redis:6379
       S3_ENDPOINT: http://minio:9000
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+      S3_REQUIRED: "true"
     depends_on:
       postgres-scoring:
         condition: service_healthy
@@ -168,6 +171,9 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       DATABASE_URL: postgresql://parikshahub:parikshahub@postgres-allocation:5432/allocation
+      S3_ENDPOINT: http://minio:9000
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
     depends_on:
       postgres-allocation:
         condition: service_healthy

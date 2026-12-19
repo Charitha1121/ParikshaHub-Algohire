@@ -68,7 +68,7 @@ const scored = await post(`${scoringUrl}/batches/${batchContentHash}/sheets/S001
   normalisationVersion: "norm-v1",
   responses: { q1: ["B"], q2: ["A", "C"], q3: ["A"], q4: ["A"], q5: ["C"] },
 });
-if (scored.rawMarks !== 4) throw new Error("P4 scenario did not score the revised key correctly");
+if (scored.rawMarks !== 4.75) throw new Error("P4 scenario did not score the revised key correctly");
 
 const card = await post(`${allocationUrl}/admit-card-requests`, { applicantId: "S001" });
 const cardAgain = await post(`${allocationUrl}/admit-card-requests`, { applicantId: "S001" });

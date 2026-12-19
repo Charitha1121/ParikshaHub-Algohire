@@ -68,4 +68,25 @@ describe("deterministic allocation", () => {
     expect(result.find((item) => item.applicantId === "A1")?.seatType).toBe("GROUND_FLOOR");
     expect(result.find((item) => item.applicantId === "A2")?.seatType).toBe("STANDARD");
   });
+
+  it("preserves unique seats and capacity across 100 seeded random sequences", () => {
+    let seed = 7311;
+    const random = () => {
+      seed = (seed * 48271) % 2147483647;
+      return seed / 2147483647;
+    };
+    for (let run = 0; run < 100; run += 1) {
+      const preferences = Array.from({ length: 8 }, (_, index) => ({
+        applicantId: `R${run}-${index}`,
+        district: random() > 0.5 ? "North" : "South",
+        rank: 1,
+        applicationTime: new Date(1787000000000 + Math.floor(random() * 1000)).toISOString(),
+        accessibilityNeed: random() > 0.7,
+      }));
+      const result = allocate(preferences, seats);
+      expect(new Set(result.map((item) => item.applicantId)).size).toBe(result.length);
+      expect(result.length).toBeLessThanOrEqual(seats.reduce((sum, seat) => sum + seat.capacity, 0));
+      expect(allocationOutputHash(result)).toBe(allocationOutputHash([...result].sort((a, b) => a.applicantId.localeCompare(b.applicantId))));
+    }
+  });
 });

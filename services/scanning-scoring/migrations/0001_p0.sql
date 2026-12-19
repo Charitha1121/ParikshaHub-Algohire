@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS sheets (
 );
 CREATE TABLE IF NOT EXISTS review_queue (
   batch_content_hash TEXT NOT NULL,
-  sheet_id TEXT NOT NOT NULL,
+  sheet_id TEXT NOT NULL,
   reason TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL,
   PRIMARY KEY (batch_content_hash, sheet_id)

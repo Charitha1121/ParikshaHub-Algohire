@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
-  title: ParikshaHub P0 API
-  version: 0.1.0
+  title: ParikshaHub API
+  version: 1.0.0
 paths:
   /health:
     get:
@@ -29,3 +29,42 @@ paths:
   /answer-keys:
     post:
       summary: Create a versioned answer key
+  /auth/login:
+    post:
+      summary: Create a demo role-based session token
+  /auth/me:
+    get:
+      summary: Read the authenticated role
+  /objections:
+    post:
+      summary: Submit a paid objection
+  /objections/{objectionId}/resolve:
+    post:
+      summary: Uphold or reject an objection
+  /refunds/{objectionId}/process:
+    post:
+      summary: Process an upheld objection refund exactly once
+  /notifications:
+    post:
+      summary: Create an SMS, WhatsApp, or department notification
+  /notifications/{notificationId}/attempt:
+    post:
+      summary: Record a notification delivery attempt
+  /admit-card-photos/{applicantId}:
+    post:
+      summary: Update candidate photo and request priority admit-card regeneration
+  /admit-cards/{applicantId}/verify/{verificationId}:
+    get:
+      summary: Verify an admit card and detect invalidated replacements
+  /results/{applicantId}/publish:
+    post:
+      summary: Atomically publish or revise a result
+  /results/{applicantId}:
+    get:
+      summary: Read the public durable result
+  /results/{applicantId}/revisions:
+    get:
+      summary: Compare all published result revisions
+  /departments/{departmentId}/updates:
+    post:
+      summary: Send a signed recruiting-department update

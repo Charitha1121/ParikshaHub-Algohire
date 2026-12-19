@@ -14,20 +14,20 @@ P0 provides the Compose topology, independent PostgreSQL databases, Redis AOF, M
 | 4 - admit-card generation | Implemented | `pnpm scenario:p3-p5` |
 | 7 - answer-sheet ingestion | Implemented | `pnpm scenario:p3-p5` |
 | 10 - answer-key revision | Implemented | `pnpm scenario:p3-p5` |
-| 11 - objection workflow | Not implemented | Tier 2 stretch; no passing scenario test |
-| 5 - fee/refund handling | Partial | Fee callback reconciliation implemented; objection refund workflow not implemented |
+| 11 - objection workflow | Implemented | Paid objections and exactly-one upheld refund scenario |
+| 5 - fee/refund handling | Implemented | Fee reconciliation and unique ₹100 refund processing |
 | 9 - normalisation/revision | Implemented | Versioned normalisation and marks explanation in P4 |
-| 16 - notification workflow | Not implemented | Optional notification worker was not implemented |
+| 16 - notification workflow | Implemented | SMS/WhatsApp/department queue with retry, fallback, receipts, dedupe |
 | 3 - application workflow | Partial | Applicant and payment records exist; no complete application status workflow |
-| 12 - read model | Partial | Separate service APIs and minimal UI; no cross-service read model |
-| 13 - result publication | Partial | Scoring result storage exists; no publication API tested |
+| 12 - read model | Implemented | Durable public result read model and revision history |
+| 13 - result publication | Implemented | Atomic publication, hidden-state blocking, numbered revisions |
 
 ## Known limitations
 
-- Docker and Docker Compose were unavailable on the implementation host, so container startup and live scenario runners are not claimed as passing.
+- Docker and Docker Compose verification was completed on Docker Desktop 29.10.2. P0 infrastructure, live smoke checks, P1, P2, P3-P5, and P6 benchmark all passed.
 - `/docs/brief.pdf` was absent, so scenario details beyond the invitation scope could not be verified line-by-line.
-- Sheet upload stores chunk payloads in PostgreSQL; production object storage integration should move payloads to MinIO/S3.
-- Admit cards generate deterministic object records, but do not render a real PDF.
+- Sheet chunk payloads are still buffered durably in PostgreSQL before object assembly; production use may use direct multipart S3 uploads.
+- Admit cards generate real PDFs and QR codes and store them in MinIO.
 
 ## Architecture decisions
 

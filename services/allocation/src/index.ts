@@ -7,6 +7,13 @@ import { allocate, allocationInputHash, allocationOutputHash, type Preference, t
 
 const app = express();
 app.use(express.json());
+app.use((req, res, next) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Trace-ID");
+  res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  next();
+});
 const sql = postgres(process.env.DATABASE_URL ?? "postgresql://parikshahub:parikshahub@localhost:5434/allocation");
 const clock = new SystemClock();
 const queue = new Queue("admitcard", {
@@ -38,8 +45,10 @@ app.post("/admit-card-requests", async (req, res) => {
     applicantId,
     objectKey,
     traceId: res.locals.traceId,
+    priority: Boolean(req.body.priority),
   }, {
-    jobId: `admit-${applicantId}`,
+    jobId: req.body.priority ? `admit-urgent-${applicantId}-${randomUUID()}` : `admit-${applicantId}`,
+    priority: req.body.priority ? 1 : 10,
     attempts: 5,
     backoff: { type: "exponential", delay: 500 },
     removeOnComplete: 1000,
@@ -55,12 +64,69 @@ app.get("/admit-card-requests/:applicantId", async (req, res) => {
   res.json(rows[0] ?? null);
 });
 
+app.post("/admit-card-photos/:applicantId", async (req, res) => {
+  const applicantId = req.params.applicantId;
+  const objectKey = String(req.body.objectKey ?? `candidate-photos/${applicantId}.jpg`);
+  const photoHash = String(req.body.photoHash ?? "");
+  if (!photoHash) return res.status(400).json({ error: "photoHash is required" });
+  await sql.begin(async (tx) => {
+    await tx`
+      INSERT INTO admit_card_photos (applicant_id, object_key, photo_hash, updated_at)
+      VALUES (${applicantId}, ${objectKey}, ${photoHash}, ${clock.now()})
+      ON CONFLICT (applicant_id) DO UPDATE SET object_key = EXCLUDED.object_key, photo_hash = EXCLUDED.photo_hash, updated_at = EXCLUDED.updated_at
+    `;
+    await tx`
+      UPDATE admit_cards SET invalidated_at = ${clock.now()}, replacement_for = applicant_id
+      WHERE applicant_id = ${applicantId}
+    `;
+  });
+  await queue.add("generate-admit-card", {
+    applicantId,
+    objectKey: `admit-cards/${applicantId}.pdf`,
+    traceId: res.locals.traceId,
+    priority: true,
+  }, {
+    jobId: `admit-photo-${applicantId}-${randomUUID()}`,
+    priority: 1,
+    attempts: 5,
+  });
+  res.status(202).json({ applicantId, state: "PRIORITY_REGENERATION", objectKey });
+});
+
+app.get("/admit-cards/:applicantId/verify/:verificationId", async (req, res) => {
+  const rows = await sql`
+    SELECT applicant_id, state, verification_id, invalidated_at
+    FROM admit_cards WHERE applicant_id = ${req.params.applicantId}
+  `;
+  if (rows.length === 0) return res.status(404).json({ valid: false, reason: "NOT_FOUND" });
+  const card = rows[0];
+  const valid = card.verification_id === req.params.verificationId && card.invalidated_at === null;
+  res.json({ valid, applicantId: card.applicant_id, invalidated: card.invalidated_at !== null });
+});
+
 app.post("/allocation/preference", async (req, res) => {
   const applicantId = String(req.body.applicantId ?? "");
   const district = String(req.body.district ?? "");
   const rank = Number(req.body.rank);
   const applicationTime = String(req.body.applicationTime ?? "");
   const accessibilityNeed = Boolean(req.body.accessibilityNeed);
+  const districtPreferences = req.body.districtPreferences as Array<{ district: string; rank: number }> | undefined;
+  if (districtPreferences) {
+    if (districtPreferences.length !== 3 ||
+        districtPreferences.map((item) => item.rank).sort().join(",") !== "1,2,3") {
+      return res.status(400).json({ error: "Exactly three district preferences with ranks 1, 2, and 3 are required" });
+    }
+    await sql.begin(async (tx) => {
+      for (const preference of districtPreferences) {
+        await tx`
+          INSERT INTO applicant_district_preferences (applicant_id, district, rank, application_time, accessibility_need, scribe_required)
+          VALUES (${applicantId}, ${preference.district}, ${preference.rank}, ${req.body.applicationTime ? req.body.applicationTime : clock.now()}, ${Boolean(req.body.accessibilityNeed)}, ${Boolean(req.body.scribeRequired)})
+          ON CONFLICT (applicant_id, rank) DO UPDATE SET district = EXCLUDED.district, application_time = EXCLUDED.application_time
+        `;
+      }
+    });
+    return res.status(201).json({ applicantId, districtPreferences: districtPreferences.length });
+  }
   if (!applicantId || !district || !Number.isInteger(rank) || !applicationTime) {
     return res.status(400).json({ error: "applicantId, district, rank, and applicationTime are required" });
   }
@@ -92,6 +158,20 @@ app.post("/allocation/centre", async (req, res) => {
     }
   });
   res.status(201).json({ centreId });
+});
+
+app.post("/allocation/centres/:centreId/cancel", async (req, res) => {
+  const centreId = req.params.centreId;
+  await sql.begin(async (tx) => {
+    await tx`
+      INSERT INTO centre_cancellations (centre_id, reason, cancelled_at)
+      VALUES (${centreId}, ${String(req.body.reason ?? "CENTRE_CANCELLED")}, ${clock.now()})
+      ON CONFLICT (centre_id) DO UPDATE SET reason = EXCLUDED.reason, cancelled_at = EXCLUDED.cancelled_at
+    `;
+    await tx`DELETE FROM seats WHERE centre_id = ${centreId}`;
+    await tx`DELETE FROM allocations WHERE centre_id = ${centreId}`;
+  });
+  res.status(202).json({ centreId, state: "CANCELLED", reallocationRequired: true });
 });
 
 app.post("/allocation/runs", async (_req, res) => {

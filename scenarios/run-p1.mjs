@@ -1,5 +1,8 @@
+import { randomUUID } from "node:crypto";
+
 const registrationUrl = process.env.REGISTRATION_URL ?? "http://localhost:3001";
 const gatewayUrl = process.env.PAYMENT_GATEWAY_URL ?? "http://localhost:3010";
+const runId = randomUUID().slice(0, 8);
 
 async function request(url, options = {}) {
   const response = await fetch(url, options);
@@ -32,7 +35,7 @@ async function callback(gatewayTransactionId, state) {
   });
 }
 
-const successPayment = await initiate("P1-success");
+const successPayment = await initiate(`P1-success-${runId}`);
 await setGatewayState(successPayment.gatewayTransactionId, "SUCCEEDED");
 await callback(successPayment.gatewayTransactionId, "SUCCEEDED");
 await callback(successPayment.gatewayTransactionId, "SUCCEEDED");
@@ -42,7 +45,7 @@ const reconciled = await request(`${registrationUrl}/payments/${successPayment.g
 });
 if (reconciled.state !== "SUCCEEDED") throw new Error("Duplicate callback scenario did not converge to SUCCEEDED");
 
-const disagreement = await initiate("P1-disagreement");
+const disagreement = await initiate(`P1-disagreement-${runId}`);
 await setGatewayState(disagreement.gatewayTransactionId, "FAILED");
 const failed = await request(`${registrationUrl}/payments/${disagreement.gatewayTransactionId}/reconcile`, {
   method: "POST",
