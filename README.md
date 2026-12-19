@@ -36,9 +36,10 @@ The P1 runner proves duplicate callbacks, callback/status disagreement, and late
 pnpm scenario:p2
 pnpm scenario:p3-p5
 pnpm scenario:all
+pnpm scenario:completion
 pnpm load:test
 ```
 
 P6 uses a measured 2,000-applicant in-process allocation benchmark. Docker HTTP load results are not fabricated and must be recorded on Docker-enabled infrastructure.
 
-Docker-backed smoke verification requires Docker Desktop or an equivalent Docker Engine. This P0 environment currently has no Docker executable, so the local smoke check could not be run here.
+Docker-backed smoke verification requires Docker Desktop or an equivalent Docker Engine. The complete stack, live smoke check, and P1-P5 scenarios pass in the verified Docker environment.
