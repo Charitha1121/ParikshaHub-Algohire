@@ -1,7 +1,7 @@
 import express from "express";
 import postgres from "postgres";
 import { Queue } from "bullmq";
-import { redisConnectionFromEnv, SystemClock, traceIdFromHeader } from "@parikshahub/shared";
+import { SystemClock, traceIdFromHeader } from "@parikshahub/shared";
 import { randomUUID } from "node:crypto";
 import { allocate, allocationInputHash, allocationOutputHash, type Preference, type SeatOption } from "./allocation.js";
 
@@ -17,7 +17,7 @@ app.use((req, res, next) => {
 const sql = postgres(process.env.DATABASE_URL ?? "postgresql://parikshahub:parikshahub@localhost:5434/allocation");
 const clock = new SystemClock();
 const queue = new Queue("admitcard", {
-  connection: redisConnectionFromEnv(process.env),
+  connection: { host: process.env.REDIS_HOST ?? "redis", port: Number(process.env.REDIS_PORT ?? 6379) },
 });
 
 app.get("/health", (_req, res) => res.json({ status: "ok", service: "allocation" }));

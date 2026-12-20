@@ -2,11 +2,11 @@ import { Worker, Queue } from "bullmq";
 import postgres from "postgres";
 import { createHash } from "node:crypto";
 import { Client as MinioClient } from "minio";
-import { log, redisConnectionFromEnv } from "@parikshahub/shared";
+import { log } from "@parikshahub/shared";
 import { admitCardObjectKey, generateAdmitCardPdf } from "./admit-card.js";
 
 const sql = postgres(process.env.DATABASE_URL ?? "postgresql://parikshahub:parikshahub@localhost:5434/allocation");
-const redis = redisConnectionFromEnv(process.env);
+const redis = { host: process.env.REDIS_HOST ?? "redis", port: Number(process.env.REDIS_PORT ?? 6379) };
 const dlq = new Queue("admitcard-dlq", { connection: redis });
 const s3Endpoint = new URL(process.env.S3_ENDPOINT ?? "http://minio:9000");
 const minio = new MinioClient({
