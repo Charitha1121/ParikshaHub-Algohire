@@ -5,4 +5,4 @@ COPY . .
 RUN pnpm install --frozen-lockfile --config.node-linker=hoisted
 RUN pnpm --filter @parikshahub/allocation... build
 EXPOSE 3002
-CMD ["node","services/allocation/dist/index.js"]
+CMD ["sh","-c","node deploy/migrate.mjs services/allocation/migrations && node services/allocation/dist/index.js"]

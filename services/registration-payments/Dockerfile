@@ -5,4 +5,4 @@ COPY . .
 RUN pnpm install --frozen-lockfile --config.node-linker=hoisted
 RUN pnpm --filter @parikshahub/registration-payments... build
 EXPOSE 3001
-CMD ["node","services/registration-payments/dist/index.js"]
+CMD ["sh","-c","node deploy/migrate.mjs services/registration-payments/migrations && node services/registration-payments/dist/index.js"]

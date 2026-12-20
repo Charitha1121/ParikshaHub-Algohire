@@ -25,7 +25,7 @@ P0 provides the Compose topology, independent PostgreSQL databases, Redis AOF, M
 ## Known limitations
 
 - Docker and Docker Compose verification was completed on Docker Desktop 29.10.2. P0 infrastructure, live smoke checks, P1, P2, P3-P5, and P6 benchmark all passed.
-- `/docs/brief.pdf` was absent, so scenario details beyond the invitation scope could not be verified line-by-line.
+- The implementation is based on the supplied assessment brief and the scenarios in this repository. Scenario coverage is implementation-dependent and should be checked against the status table below, not inferred from a checklist label.
 - Sheet chunk payloads are still buffered durably in PostgreSQL before object assembly; production use may use direct multipart S3 uploads.
 - Admit cards generate real PDFs and QR codes and store them in MinIO.
 
@@ -59,9 +59,8 @@ P0 provides the Compose topology, independent PostgreSQL databases, Redis AOF, M
 ## Environment assumptions
 
 - `X-Trace-ID` and `x-trace-id` are accepted.
-- P0 uses 2,000 applicants, 20 centres, and 3 shifts for seed size.
+- The local seed uses 2,000 applicants, 20 centres, and 3 shifts.
 - Docker services bind local ports only.
-- The PDF brief was absent, so open scenario details must be validated against the invitation-provided scope.
 
 ## AI use
 

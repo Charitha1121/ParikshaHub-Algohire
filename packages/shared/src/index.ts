@@ -53,6 +53,27 @@ export function traceIdFromHeader(value: string | undefined): string {
   return value?.trim() || cryptoRandomId();
 }
 
+export function redisConnectionFromEnv(
+  env: Record<string, string | undefined>,
+): { host: string; port: number; username?: string; password?: string; tls?: object } {
+  const redisUrl = env.REDIS_URL;
+  if (redisUrl) {
+    const url = new URL(redisUrl);
+    return {
+      host: url.hostname,
+      port: Number(url.port || (url.protocol === "rediss:" ? 6379 : 6379)),
+      username: url.username ? decodeURIComponent(url.username) : undefined,
+      password: url.password ? decodeURIComponent(url.password) : undefined,
+      tls: url.protocol === "rediss:" ? {} : undefined,
+    };
+  }
+
+  return {
+    host: env.REDIS_HOST ?? "redis",
+    port: Number(env.REDIS_PORT ?? 6379),
+  };
+}
+
 export interface LogFields {
   traceId: string;
   [key: string]: unknown;

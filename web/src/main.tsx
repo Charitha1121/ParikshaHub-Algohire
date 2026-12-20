@@ -5,9 +5,12 @@ function App() {
   const [role, setRole] = React.useState("CANDIDATE");
   const [applicantId, setApplicantId] = React.useState("CAND-001");
   const [message, setMessage] = React.useState("");
+  const registrationUrl = (import.meta as any).env?.VITE_REGISTRATION_URL ?? "http://localhost:3001";
+  const allocationUrl = (import.meta as any).env?.VITE_ALLOCATION_URL ?? "http://localhost:3002";
+  const scanningUrl = (import.meta as any).env?.VITE_SCANNING_URL ?? "http://localhost:3003";
 
   async function login() {
-    const response = await fetch("http://localhost:3001/auth/login", {
+    const response = await fetch(`${registrationUrl}/auth/login`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ userId: applicantId, role, password: "assessment-demo" }),
@@ -16,7 +19,7 @@ function App() {
   }
 
   async function requestAdmitCard() {
-    const response = await fetch("http://localhost:3002/admit-card-requests", {
+    const response = await fetch(`${allocationUrl}/admit-card-requests`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ applicantId }),
@@ -26,7 +29,7 @@ function App() {
   }
 
   async function lookupResult() {
-    const response = await fetch(`http://localhost:3003/results/${encodeURIComponent(applicantId)}`);
+    const response = await fetch(`${scanningUrl}/results/${encodeURIComponent(applicantId)}`);
     const body = await response.json();
     setMessage(body ? `Revision ${body.latest_revision}, marks ${body.marks}` : "No published result");
   }
@@ -59,9 +62,9 @@ function App() {
       <p>Use demo password: <code>assessment-demo</code></p>
       <p>System services:</p>
       <ul>
-        <li><a href="http://localhost:3001/health">Registration and payments</a></li>
-        <li><a href="http://localhost:3002/health">Allocation</a></li>
-        <li><a href="http://localhost:3003/health">Scanning and scoring</a></li>
+        <li><a href={`${registrationUrl}/health`}>Registration and payments</a></li>
+        <li><a href={`${allocationUrl}/health`}>Allocation</a></li>
+        <li><a href={`${scanningUrl}/health`}>Scanning and scoring</a></li>
       </ul>
     </main>
   );

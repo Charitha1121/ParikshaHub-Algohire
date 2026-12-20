@@ -1,0 +1,151 @@
+databases:
+  - name: parikshahub-registration-db
+    databaseName: registration
+    plan: free
+  - name: parikshahub-allocation-db
+    databaseName: allocation
+    plan: free
+  - name: parikshahub-scoring-db
+    databaseName: scanning_scoring
+    plan: free
+
+services:
+  - type: keyvalue
+    name: parikshahub-redis
+    plan: free
+    ipAllowList: []
+
+  - type: web
+    name: parikshahub-registration
+    runtime: docker
+    dockerfilePath: ./services/registration-payments/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: parikshahub-registration-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: parikshahub-redis
+          type: keyvalue
+          property: connectionString
+      - key: PGSSL
+        value: require
+      - key: PAYMENT_GATEWAY_URL
+        sync: false
+
+  - type: web
+    name: parikshahub-allocation
+    runtime: docker
+    dockerfilePath: ./services/allocation/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: parikshahub-allocation-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: parikshahub-redis
+          type: keyvalue
+          property: connectionString
+      - key: PGSSL
+        value: require
+
+  - type: web
+    name: parikshahub-scanning
+    runtime: docker
+    dockerfilePath: ./services/scanning-scoring/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: parikshahub-scoring-db
+          property: connectionString
+      - key: PGSSL
+        value: require
+      - key: S3_ENDPOINT
+        sync: false
+      - key: MINIO_ROOT_USER
+        sync: false
+      - key: MINIO_ROOT_PASSWORD
+        sync: false
+
+  - type: web
+    name: parikshahub-payment-gateway
+    runtime: docker
+    dockerfilePath: ./simulators/payment-gateway/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health
+
+  - type: worker
+    name: parikshahub-admitcard-worker
+    runtime: docker
+    dockerfilePath: ./workers/admitcard-worker/Dockerfile
+    dockerContext: .
+    plan: free
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: parikshahub-allocation-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: parikshahub-redis
+          type: keyvalue
+          property: connectionString
+      - key: PGSSL
+        value: require
+      - key: S3_ENDPOINT
+        sync: false
+      - key: MINIO_ROOT_USER
+        sync: false
+      - key: MINIO_ROOT_PASSWORD
+        sync: false
+
+  - type: worker
+    name: parikshahub-ingest-worker
+    runtime: docker
+    dockerfilePath: ./workers/ingest-worker/Dockerfile
+    dockerContext: .
+    plan: free
+    envVars:
+      - key: REDIS_URL
+        fromService:
+          name: parikshahub-redis
+          type: keyvalue
+          property: connectionString
+
+  - type: worker
+    name: parikshahub-scoring-worker
+    runtime: docker
+    dockerfilePath: ./workers/scoring-worker/Dockerfile
+    dockerContext: .
+    plan: free
+    envVars:
+      - key: REDIS_URL
+        fromService:
+          name: parikshahub-redis
+          type: keyvalue
+          property: connectionString
+
+  - type: web
+    name: parikshahub-web
+    runtime: static
+    buildCommand: pnpm install --frozen-lockfile --config.node-linker=hoisted && pnpm --filter @parikshahub/web build
+    staticPublishPath: ./web/dist
+    envVars:
+      - key: VITE_REGISTRATION_URL
+        sync: false
+      - key: VITE_ALLOCATION_URL
+        sync: false
+      - key: VITE_SCANNING_URL
+        sync: false
