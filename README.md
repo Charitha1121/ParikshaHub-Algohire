@@ -5,7 +5,6 @@ ParikshaHub is a scaled-down full-stack implementation of the Algohire Software 
 ## Submission links
 
 - Public repository: <https://github.com/Charitha1121/ParikshaHub-Algohire>
-- Live deployment: **Not required by the updated email. Enter `Not deployed` or leave it blank in the form.**
 - Walkthrough video: <https://www.loom.com/share/18ce9f3e41c34253b226a2a1e6bb1c0d>
 
 | Document | Purpose |
@@ -199,22 +198,4 @@ docker compose up -d --build --no-deps registration-payments
 
 PostgreSQL, Redis, and MinIO data persist in Docker Compose volumes during normal restarts. `docker compose down -v` removes those volumes.
 
-## Submission form
 
-The updated email supersedes the original live-deployment requirement:
-
-- Public GitHub repository: required
-- Resume PDF: required
-- Walkthrough video: required, 3 minutes or less
-- Live deployment: not required
-- For the live-link field, enter `Not deployed` or leave it blank if permitted
-- Full infrastructure hosting is not required
-
-Before submitting:
-
-1. Confirm the Loom link is public and viewable in a private browser.
-2. Confirm the repository is public and contains no secrets or real personal data.
-3. Confirm the Docker stack starts with `docker compose up --build`.
-4. Run `pnpm test` and `pnpm scenario:all`.
-5. Confirm the resume PDF is ready.
-6. Do not push any commit after the deadline.
